@@ -13,6 +13,8 @@ use App\Services\PaymentService;
 use App\Services\SequenceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class SaleController extends Controller
 {
@@ -32,7 +34,7 @@ class SaleController extends Controller
         $allowed = [10, 15, 25, 50];
         if (!in_array($perPage, $allowed, true)) { $perPage = 15; }
 
-        $sales = Sale::with('client')
+        $sales = Sale::with(['client', 'items', 'payments'])
             ->when($q, function ($b) use ($q) {
                 $b->where(function ($x) use ($q) {
                     $x->where('code', 'like', "%$q%")
@@ -58,17 +60,65 @@ class SaleController extends Controller
 
     public function create()
     {
-        $clients = Client::orderBy('name')->pluck('name','id');
+        $clients = Client::orderBy('name')
+            ->get(['id', 'name', 'phone', 'email']);
         $products = Product::orderBy('name')->get();
         $productsJson = $products->map(function ($p) {
             return [
                 'id' => $p->id,
                 'name' => $p->name,
+                'sku' => $p->sku,
+                'image_url' => $p->image_url,
                 'price' => $p->sale_price,
                 'stock' => $p->stock,
             ];
         })->values();
         return view('sales.create', compact('clients','products','productsJson'));
+    }
+
+    public function storeClient(Request $request)
+    {
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'name' => 'required|string|max:255',
+                'phone' => [
+                    'required', 'string', 'max:50',
+                    Rule::unique('clients', 'phone')->whereNull('deleted_at'),
+                ],
+                'email' => [
+                    'nullable', 'string', 'max:255',
+                    Rule::unique('clients', 'email')->whereNull('deleted_at'),
+                ],
+                'address' => 'nullable|string|max:255',
+                'notes' => 'nullable|string',
+            ],
+            [
+                'name.required' => 'Le nom est obligatoire.',
+                'phone.required' => 'Le téléphone est obligatoire.',
+                'phone.unique' => 'Ce numéro de téléphone est déjà utilisé.',
+                'email.unique' => 'Cet e-mail est déjà utilisé.',
+            ]
+        );
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Le formulaire client contient des erreurs.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $client = Client::create($validator->validated());
+
+        return response()->json([
+            'message' => 'Client créé.',
+            'client' => [
+                'id' => $client->id,
+                'name' => $client->name,
+                'phone' => $client->phone,
+                'email' => $client->email,
+            ],
+        ], 201);
     }
 
     public function store(StoreSaleRequest $request)

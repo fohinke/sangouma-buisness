@@ -118,7 +118,27 @@
             <tbody>
               @foreach($order->items as $it)
                 <tr>
-                  <td>{{ $it->product->name }}</td>
+                  <td>
+                    <div class="d-flex align-items-center gap-3">
+                      @if($it->product?->image_url)
+                        <button
+                          type="button"
+                          class="po-show-thumb-button"
+                          data-image-src="{{ $it->product->image_url }}"
+                          data-image-title="{{ $it->product->name }}">
+                          <img src="{{ $it->product->image_url }}" alt="{{ $it->product->name }}" class="po-show-thumb">
+                        </button>
+                      @else
+                        <span class="po-show-thumb po-show-thumb--placeholder">
+                          <i class="bi bi-box-seam"></i>
+                        </span>
+                      @endif
+                      <div>
+                        <div class="fw-semibold">{{ $it->product->name }}</div>
+                        <div class="small text-muted">Ref. {{ $it->product->sku ?? '-' }}</div>
+                      </div>
+                    </div>
+                  </td>
                   <td class="text-end">{{ $it->qty }}</td>
                   <td class="text-end">{{ $it->received_qty }}</td>
                   <td class="text-end">{{ number_format($it->unit_price,2,',',' ') }} GNF</td>
@@ -274,28 +294,172 @@
     </div>
   </div>
 </div>
+
+<div class="po-image-viewer" id="poImageViewer" hidden>
+  <div class="po-image-viewer__backdrop" data-close-image-viewer></div>
+  <div class="po-image-viewer__dialog" role="dialog" aria-modal="true" aria-labelledby="poImageViewerTitle">
+    <button type="button" class="po-image-viewer__close" aria-label="Fermer" data-close-image-viewer>
+      <i class="bi bi-x-lg"></i>
+    </button>
+    <div class="po-image-viewer__body">
+      <img src="" alt="" id="poImageViewerImg" class="po-image-viewer__img">
+    </div>
+    <div class="po-image-viewer__footer">
+      <div class="fw-semibold" id="poImageViewerTitle"></div>
+    </div>
+  </div>
+</div>
 @endsection
 @push('body')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const form = document.getElementById('po-payment-form');
-  if (!form) return;
-  const amount = form.querySelector('input[name="amount"]');
-  const submit = document.getElementById('po-payment-submit');
-  const max = parseFloat(amount.getAttribute('max') || '0');
-  const err = document.getElementById('poAmountError');
-  const validate = () => {
-    const val = parseFloat(amount.value || '0');
-    const invalid = val > max;
-    amount.classList.toggle('is-invalid', invalid);
-    if (err) err.classList.toggle('d-none', !invalid);
-    if (submit) {
-      submit.disabled = invalid;
-      submit.classList.toggle('d-none', invalid);
+  if (form) {
+    const amount = form.querySelector('input[name="amount"]');
+    const submit = document.getElementById('po-payment-submit');
+    const max = parseFloat(amount.getAttribute('max') || '0');
+    const err = document.getElementById('poAmountError');
+    const validate = () => {
+      const val = parseFloat(amount.value || '0');
+      const invalid = val > max;
+      amount.classList.toggle('is-invalid', invalid);
+      if (err) err.classList.toggle('d-none', !invalid);
+      if (submit) {
+        submit.disabled = invalid;
+        submit.classList.toggle('d-none', invalid);
+      }
+    };
+    amount.addEventListener('input', validate);
+    validate();
+  }
+
+  const viewer = document.getElementById('poImageViewer');
+  const viewerImg = document.getElementById('poImageViewerImg');
+  const viewerTitle = document.getElementById('poImageViewerTitle');
+  const thumbButtons = document.querySelectorAll('.po-show-thumb-button');
+  const closeViewer = function () {
+    if (!viewer) return;
+    viewer.hidden = true;
+    document.body.classList.remove('po-image-viewer-open');
+    if (viewerImg) {
+      viewerImg.src = '';
+      viewerImg.alt = '';
+    }
+    if (viewerTitle) {
+      viewerTitle.textContent = '';
     }
   };
-  amount.addEventListener('input', validate);
-  validate();
+
+  thumbButtons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (!viewer || !viewerImg || !viewerTitle) return;
+      viewerImg.src = button.dataset.imageSrc || '';
+      viewerImg.alt = button.dataset.imageTitle || 'Image produit';
+      viewerTitle.textContent = button.dataset.imageTitle || 'Image produit';
+      viewer.hidden = false;
+      document.body.classList.add('po-image-viewer-open');
+    });
+  });
+
+  viewer?.querySelectorAll('[data-close-image-viewer]').forEach(function (node) {
+    node.addEventListener('click', closeViewer);
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && viewer && !viewer.hidden) {
+      closeViewer();
+    }
+  });
 });
 </script>
+<style>
+  .po-show-thumb-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    line-height: 0;
+    border-radius: 1rem;
+  }
+
+  .po-show-thumb {
+    width: 52px;
+    height: 52px;
+    border-radius: 1rem;
+    object-fit: cover;
+    background: #e2e8f0;
+    flex: 0 0 auto;
+  }
+
+  .po-show-thumb-button:focus-visible {
+    outline: 3px solid rgba(59, 130, 246, 0.35);
+    outline-offset: 3px;
+  }
+
+  .po-show-thumb--placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    font-size: 1rem;
+  }
+
+  .po-image-viewer-open {
+    overflow: hidden;
+  }
+
+  .po-image-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+  }
+
+  .po-image-viewer__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.76);
+    backdrop-filter: blur(4px);
+  }
+
+  .po-image-viewer__dialog {
+    position: relative;
+    z-index: 1;
+    max-width: min(92vw, 960px);
+    margin: 4vh auto;
+    background: #fff;
+    border-radius: 1.5rem;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(15, 23, 42, 0.28);
+  }
+
+  .po-image-viewer__close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 2;
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+  }
+
+  .po-image-viewer__body {
+    padding: 1.25rem;
+    background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+  }
+
+  .po-image-viewer__img {
+    display: block;
+    width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+    border-radius: 1rem;
+    background: #fff;
+  }
+
+  .po-image-viewer__footer {
+    padding: 1rem 1.25rem 1.25rem;
+  }
+</style>
 @endpush

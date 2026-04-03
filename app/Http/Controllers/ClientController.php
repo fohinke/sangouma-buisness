@@ -11,13 +11,40 @@ class ClientController extends Controller
 {
     public function index(Request $request)
     {
-        $q = trim((string) $request->get('q'));
-        $clients = Client::query()
-            ->when($q, fn($b) => $b->where('name','like',"%$q%"))
+        $q = trim((string) $request->get('q', ''));
+        $status = (string) $request->get('status', '');
+        $perPage = (int) $request->get('per_page', 15);
+        $allowed = [10, 15, 25, 50];
+
+        if (! in_array($perPage, $allowed, true)) {
+            $perPage = 15;
+        }
+
+        $baseQuery = Client::query()
+            ->withTrashed()
+            ->when($q, function ($builder) use ($q) {
+                $builder->where(function ($query) use ($q) {
+                    $query->where('name', 'like', "%{$q}%")
+                        ->orWhere('phone', 'like', "%{$q}%")
+                        ->orWhere('email', 'like', "%{$q}%");
+                });
+            })
+            ->when($status === 'active', fn($builder) => $builder->whereNull('deleted_at'))
+            ->when($status === 'inactive', fn($builder) => $builder->onlyTrashed());
+
+        $clients = (clone $baseQuery)
             ->orderBy('name')
-            ->paginate(15)
+            ->paginate($perPage)
             ->withQueryString();
-        return view('clients.index', compact('clients','q'));
+
+        $stats = [
+            'count' => (clone $baseQuery)->count(),
+            'active' => (clone $baseQuery)->whereNull('deleted_at')->count(),
+            'inactive' => (clone $baseQuery)->onlyTrashed()->count(),
+            'with_email' => (clone $baseQuery)->whereNotNull('email')->where('email', '!=', '')->count(),
+        ];
+
+        return view('clients.index', compact('clients', 'q', 'status', 'perPage', 'allowed', 'stats'));
     }
 
     public function create()
@@ -78,5 +105,18 @@ class ClientController extends Controller
             fclose($out);
         };
         return response()->stream($callback, 200, $headers);
+    }
+
+    public function toggleStatus(Client $client)
+    {
+        if ($client->trashed()) {
+            $client->restore();
+            $message = 'Client reactive.';
+        } else {
+            $client->delete();
+            $message = 'Client desactive.';
+        }
+
+        return redirect()->route('clients.index')->with('success', $message);
     }
 }

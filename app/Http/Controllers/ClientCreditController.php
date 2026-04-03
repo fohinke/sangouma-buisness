@@ -20,7 +20,7 @@ class ClientCreditController extends Controller
 
     public function create()
     {
-        $clients = Client::orderBy('name')->pluck('name', 'id');
+        $clients = Client::orderBy('name')->get(['id', 'name', 'phone', 'email']);
         return view('client-credits.create', compact('clients'));
     }
 

@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'name' => env('COMPANY_NAME', env('APP_NAME', 'Magasin')),
+    'name' => env('COMPANY_NAME', 'Magasin'),
     'address' => env('COMPANY_ADDRESS', ''),
     'city' => env('COMPANY_CITY', ''),
     'phone' => env('COMPANY_PHONE', ''),

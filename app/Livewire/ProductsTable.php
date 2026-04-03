@@ -4,12 +4,14 @@ namespace App\Livewire;
 
 use App\Models\Product;
 use App\Models\Supplier;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 class ProductsTable extends Component
 {
-    use WithPagination;
+    use WithPagination, WithFileUploads;
 
     protected string $paginationTheme = 'bootstrap';
 
@@ -22,7 +24,6 @@ class ProductsTable extends Component
     public string $minPrice = '';
     public string $maxPrice = '';
 
-    // Modal state and form fields
     public bool $showModal = false;
     public ?int $editingId = null;
     public string $name = '';
@@ -32,6 +33,9 @@ class ProductsTable extends Component
     public string $sale_price = '';
     public string $stock = '';
     public string $min_stock = '';
+    public $image = null;
+    public ?string $existingImagePath = null;
+    public bool $removeImage = false;
     public array $modalSupplierOptions = [];
     public int $modalKey = 0;
     public bool $deleteConfirmOpen = false;
@@ -53,23 +57,48 @@ class ProductsTable extends Component
     {
         $this->modalSupplierOptions = Supplier::orderBy('name')
             ->get(['id', 'name'])
-            ->map(fn($s) => ['id' => (string) $s->id, 'name' => $s->name])
+            ->map(fn ($s) => ['id' => (string) $s->id, 'name' => $s->name])
             ->toArray();
     }
 
-    public function updatingSearch(): void { $this->resetPage(); }
-    public function updatingPerPage(): void { $this->resetPage(); }
-    public function updatingLowStockOnly(): void { $this->resetPage(); }
-    public function updatingMinPrice(): void { $this->resetPage(); }
-    public function updatingMaxPrice(): void { $this->resetPage(); }
+    public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingLowStockOnly(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingMinPrice(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingMaxPrice(): void
+    {
+        $this->resetPage();
+    }
 
     public function updated(string $name): void
     {
-        // Montants: on laisse la validation au submit aprés normalisation pour éviter les erreurs de saisie formatée
         if (in_array($name, ['purchase_price', 'sale_price'], true)) {
             return;
         }
+
         $this->validateOnly($name);
+    }
+
+    public function updatedImage(): void
+    {
+        $this->validateOnly('image');
+        $this->removeImage = false;
     }
 
     public function sortBy(string $field): void
@@ -80,6 +109,7 @@ class ProductsTable extends Component
             $this->sortField = $field;
             $this->sortDirection = 'asc';
         }
+
         $this->resetPage();
     }
 
@@ -137,6 +167,7 @@ class ProductsTable extends Component
             'sale_price' => ['nullable', 'numeric', 'min:0'],
             'stock' => ['nullable', 'integer', 'min:0'],
             'min_stock' => ['nullable', 'integer', 'min:0'],
+            'image' => ['nullable', 'image', 'max:2048'],
         ];
     }
 
@@ -150,6 +181,10 @@ class ProductsTable extends Component
         $this->sale_price = '';
         $this->stock = '';
         $this->min_stock = '';
+        $this->image = null;
+        $this->existingImagePath = null;
+        $this->removeImage = false;
+        $this->resetValidation();
     }
 
     public function openCreate(): void
@@ -162,6 +197,7 @@ class ProductsTable extends Component
     public function openEdit(int $id): void
     {
         $p = Product::findOrFail($id);
+
         $this->editingId = $p->id;
         $this->name = (string) $p->name;
         $this->sku = (string) ($p->sku ?? '');
@@ -170,6 +206,10 @@ class ProductsTable extends Component
         $this->sale_price = $p->sale_price !== null ? $this->formatAmountDisplay((string) $p->sale_price) : '';
         $this->stock = $p->stock !== null ? (string) (int) $p->stock : '';
         $this->min_stock = $p->min_stock !== null ? (string) (int) $p->min_stock : '';
+        $this->existingImagePath = $p->image_path;
+        $this->removeImage = false;
+        $this->image = null;
+        $this->resetValidation();
         $this->modalKey++;
         $this->showModal = true;
     }
@@ -192,11 +232,12 @@ class ProductsTable extends Component
         if ($this->pendingDeleteId) {
             $product = Product::find($this->pendingDeleteId);
             if ($product) {
-                $product->is_active = !$product->is_active;
+                $product->is_active = ! $product->is_active;
                 $product->save();
                 session()->flash('success', $product->is_active ? 'Produit activé.' : 'Produit désactivé.');
             }
         }
+
         $this->cancelDelete();
     }
 
@@ -204,7 +245,7 @@ class ProductsTable extends Component
     {
         $product = Product::find($id);
         if ($product) {
-            $product->is_active = !$product->is_active;
+            $product->is_active = ! $product->is_active;
             $product->save();
             session()->flash('success', $product->is_active ? 'Produit activé.' : 'Produit désactivé.');
         }
@@ -227,10 +268,28 @@ class ProductsTable extends Component
         ];
 
         if ($this->editingId) {
-            $p = Product::findOrFail($this->editingId);
-            $p->update($payload);
+            $product = Product::findOrFail($this->editingId);
+
+            if ($this->removeImage && $product->image_path) {
+                Storage::disk('public')->delete($product->image_path);
+                $payload['image_path'] = null;
+            }
+
+            if ($this->image) {
+                if ($product->image_path) {
+                    Storage::disk('public')->delete($product->image_path);
+                }
+
+                $payload['image_path'] = $this->image->store('products', 'public');
+            }
+
+            $product->update($payload);
             session()->flash('success', 'Produit mis à jour.');
         } else {
+            if ($this->image) {
+                $payload['image_path'] = $this->image->store('products', 'public');
+            }
+
             Product::create($payload);
             session()->flash('success', 'Produit créé.');
         }
@@ -259,9 +318,10 @@ class ProductsTable extends Component
         if ($clean === null) {
             return null;
         }
-        $clean = str_replace(',', '.', str_replace(' ', '', $clean));
 
+        $clean = str_replace(',', '.', str_replace(' ', '', $clean));
         $dotCount = substr_count($clean, '.');
+
         if ($dotCount > 1) {
             $parts = explode('.', $clean);
             $decimal = array_pop($parts);
@@ -277,7 +337,9 @@ class ProductsTable extends Component
         if ($normalized === null || $normalized === '') {
             return '';
         }
+
         $num = round((float) $normalized, 0);
+
         return number_format($num, 0, ',', ' ');
     }
 }

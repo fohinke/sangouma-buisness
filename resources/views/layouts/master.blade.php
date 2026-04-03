@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', config('app.name','Magasin'))</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.css') }}">
   <style>
     :root { --navbar-h: 64px; }
     body { background: #f6f8fb; }
@@ -31,15 +30,13 @@
     }
   </style>
   @stack('head')
-  @vite(['resources/js/app.js'])
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
   @livewireStyles
   @stack('styles')
   @stack('scripts-head')
   @yield('head')
   @yield('styles')
   @yield('scripts-head')
-  <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.css">
 </head>
 <body>
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
@@ -112,13 +109,9 @@
     </div>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   @livewireScripts
   @stack('body')
   @yield('body')
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-3gJwYp8p9dYwNpM8qKpIB+Sc8qZ8bK8a1sC3mG3Bz0o=" crossorigin="anonymous"></script>
-  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.js"></script>
-  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function(){
       if (!window.__moneyFormatterAttached) {

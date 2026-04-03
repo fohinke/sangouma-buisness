@@ -10,9 +10,9 @@
       </div>
       <div class="d-flex flex-wrap gap-2">
         <div class="badge bg-light text-dark px-3 py-2">Status : Solde / Partiel / En attente</div>
-        <button type="button" class="btn btn-light text-primary fw-semibold" wire:click="openCreate">
+        <a href="{{ route('client-credits.create') }}" class="btn btn-light text-primary fw-semibold">
           <i class="bi bi-plus-circle"></i> Ajouter un credit
-        </button>
+        </a>
       </div>
     </div>
   </div>

@@ -29,8 +29,10 @@ Route::middleware('auth')->group(function () {
 
     // Ressources principales avec permissions
     Route::resource('suppliers', SupplierController::class)->middleware('permission:manage suppliers');
+    Route::post('suppliers/{supplier}/toggle-status', [SupplierController::class, 'toggleStatus'])->middleware('permission:manage suppliers')->name('suppliers.toggle-status');
     Route::resource('products', ProductController::class)->middleware('permission:manage products');
     Route::resource('clients', ClientController::class)->middleware('permission:manage sales');
+    Route::post('clients/{client}/toggle-status', [ClientController::class, 'toggleStatus'])->middleware('permission:manage sales')->name('clients.toggle-status');
     Route::resource('bank-deposits', BankDepositController::class)->only(['index','create','store','show'])->middleware('permission:process payments');
     Route::resource('purchase-orders', PurchaseOrderController::class)->middleware('permission:manage purchases');
     Route::resource('sales', SaleController::class)->middleware('permission:manage sales');
@@ -51,6 +53,7 @@ Route::middleware('auth')->group(function () {
 
     // Actions specifique Achats
     Route::post('purchase-orders/{purchase_order}/cancel', [PurchaseOrderController::class, 'cancel'])->middleware('permission:manage purchases')->name('purchase-orders.cancel');
+    Route::post('purchase-orders/quick-suppliers', [PurchaseOrderController::class, 'storeSupplier'])->middleware('permission:manage purchases')->name('purchase-orders.quick-suppliers.store');
     Route::post('purchase-orders/{purchase_order}/payments', [PurchaseOrderController::class, 'addPayment'])->middleware('permission:process payments')->name('purchase-orders.payments.store');
     
     Route::delete('purchase-orders/{purchase_order}/payments/{payment}', [PurchaseOrderController::class, 'removePayment'])->middleware('permission:process payments')->name('purchase-orders.payments.destroy');
@@ -58,6 +61,7 @@ Route::middleware('auth')->group(function () {
     Route::get('purchase-orders/{purchase_order}/invoice', [PurchaseOrderController::class, 'invoice'])->name('purchase-orders.invoice');
 
     // Actions specifique Ventes
+    Route::post('sales/quick-clients', [SaleController::class, 'storeClient'])->middleware('permission:manage sales')->name('sales.quick-clients.store');
     Route::post('sales/{sale}/payments', [SaleController::class, 'addPayment'])->middleware('permission:process payments')->name('sales.payments.store');
     
     Route::delete('sales/{sale}/payments/{payment}', [SaleController::class, 'removePayment'])->middleware('permission:process payments')->name('sales.payments.destroy');

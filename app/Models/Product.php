@@ -17,7 +17,7 @@ class Product extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'name', 'sku', 'purchase_price', 'sale_price', 'stock', 'min_stock', 'supplier_id', 'is_active',
+        'name', 'sku', 'purchase_price', 'sale_price', 'stock', 'min_stock', 'supplier_id', 'is_active', 'image_path',
     ];
 
     protected $casts = [
@@ -41,5 +41,10 @@ class Product extends Model
     public function saleItems()
     {
         return $this->hasMany(SaleItem::class);
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image_path ? asset('storage/'.$this->image_path) : null;
     }
 }

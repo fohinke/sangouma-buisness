@@ -15,12 +15,13 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:255',
-            'sku' => 'required|string|max:100|unique:products,sku',
+            'sku' => 'nullable|string|max:100|unique:products,sku',
             'purchase_price' => 'required|numeric|min:0',
             'sale_price' => 'required|numeric|min:0',
             'stock' => 'required|integer|min:0',
             'min_stock' => 'nullable|integer|min:0',
             'supplier_id' => 'required|exists:suppliers,id',
+            'image' => 'nullable|image|max:2048',
         ];
     }
 
@@ -28,7 +29,6 @@ class StoreProductRequest extends FormRequest
     {
         return [
             'name.required' => 'Le nom est obligatoire.',
-            'sku.required' => 'La référence est obligatoire.',
             'sku.unique' => 'Cette référence est déjà utilisée.',
             'sku.max' => 'La référence ne doit pas dépasser :max caractères.',
             'purchase_price.required' => "Le prix d'achat est obligatoire.",
@@ -44,6 +44,8 @@ class StoreProductRequest extends FormRequest
             'min_stock.min' => 'Le stock minimum doit être au moins 0.',
             'supplier_id.required' => 'Le fournisseur est obligatoire.',
             'supplier_id.exists' => 'Le fournisseur sélectionné est invalide.',
+            'image.image' => "Le fichier doit être une image.",
+            'image.max' => "L'image ne doit pas dépasser 2 Mo.",
         ];
     }
 
@@ -57,6 +59,7 @@ class StoreProductRequest extends FormRequest
             'stock' => 'stock',
             'min_stock' => 'stock minimum',
             'supplier_id' => 'fournisseur',
+            'image' => 'image',
         ];
     }
 }

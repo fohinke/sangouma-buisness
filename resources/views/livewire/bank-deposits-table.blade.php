@@ -1,9 +1,9 @@
 <div>
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h4 mb-0">Depot bancaire</h1>
-    <button class="btn btn-primary" wire:click="openCreate">
+    <a href="{{ route('bank-deposits.create') }}" class="btn btn-primary">
       <i class="bi bi-plus-circle"></i> Nouveau depot
-    </button>
+    </a>
   </div>
 
   <div class="card shadow-sm border-0 mb-3">

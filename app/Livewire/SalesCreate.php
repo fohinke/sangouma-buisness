@@ -12,18 +12,12 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-/**
- * Composant Livewire: création de vente.
- */
 class SalesCreate extends Component
 {
     public array $items = [];
     public ?int $client_id = null;
     public ?string $notes = null;
-
-    // Pour le select de clients
     public array $clients = [];
-
     public float $total = 0.0;
 
     public function mount(): void
@@ -36,13 +30,13 @@ class SalesCreate extends Component
     #[On('productSelected')]
     public function onProductSelected(array $product): void
     {
-        // Ajoute une ligne depuis l'autocomplétion (prix de vente par défaut)
         $this->items[] = [
             'product_id' => (int) ($product['id'] ?? 0),
             'name' => (string) ($product['name'] ?? 'Produit'),
             'qty' => 1,
             'unit_price' => $this->formatNumber((float) ($product['sale_price'] ?? 0)),
         ];
+
         $this->recalc();
     }
 
@@ -55,7 +49,6 @@ class SalesCreate extends Component
 
     public function updatedItems(): void
     {
-        // Normalise et reformate chaque ligne (PU sans décimales)
         foreach ($this->items as $i => $row) {
             $qty = max(1, (int) ($row['qty'] ?? 1));
             $price = $this->normalizeAmount($row['unit_price'] ?? null);
@@ -63,29 +56,37 @@ class SalesCreate extends Component
             $this->items[$i]['qty'] = $qty;
             $this->items[$i]['unit_price'] = $this->formatNumber($price);
         }
+
         $this->recalc();
     }
 
     private function recalc(): void
     {
-        $t = 0.0;
+        $total = 0.0;
         foreach ($this->sanitizedItems() as $row) {
-            $t += ((int)($row['qty'] ?? 0)) * ((float)($row['unit_price'] ?? 0));
+            $total += ((int) ($row['qty'] ?? 0)) * ((float) ($row['unit_price'] ?? 0));
         }
-        $this->total = $t;
+
+        $this->total = $total;
     }
 
     private function validateStock(array $sanitizedItems): void
     {
-        // Agrège les quantités par produit et compare au stock courant
         $requested = [];
         foreach ($sanitizedItems as $row) {
-            $pid = (int)($row['product_id'] ?? 0);
-            if ($pid <= 0) { continue; }
-            $requested[$pid] = ($requested[$pid] ?? 0) + (int)($row['qty'] ?? 0);
+            $pid = (int) ($row['product_id'] ?? 0);
+            if ($pid <= 0) {
+                continue;
+            }
+
+            $requested[$pid] = ($requested[$pid] ?? 0) + (int) ($row['qty'] ?? 0);
         }
-        if (!$requested) { return; }
-        $stocks = Product::whereIn('id', array_keys($requested))->pluck('stock','id');
+
+        if (!$requested) {
+            return;
+        }
+
+        $stocks = Product::whereIn('id', array_keys($requested))->pluck('stock', 'id');
         foreach ($requested as $pid => $qty) {
             $stock = (int) ($stocks[$pid] ?? 0);
             if ($qty > $stock) {
@@ -93,13 +94,18 @@ class SalesCreate extends Component
                 $this->addError('items', "Le produit {$name} n'a que {$stock} en stock.");
             }
         }
-        // Ne pas lancer d'exception ; laisser Livewire afficher l'erreur et bloquer la sauvegarde.
     }
 
     #[On('clientCreated')]
     public function onClientCreated(array $client): void
     {
-        // Rafraîchir la liste et sélectionner le client nouvellement créé
+        $this->clients = Client::orderBy('name')->pluck('name', 'id')->toArray();
+        $this->client_id = (int) ($client['id'] ?? 0);
+    }
+
+    #[On('clientSelected')]
+    public function onClientSelected(array $client): void
+    {
         $this->clients = Client::orderBy('name')->pluck('name', 'id')->toArray();
         $this->client_id = (int) ($client['id'] ?? 0);
     }
@@ -146,7 +152,6 @@ class SalesCreate extends Component
 
         $this->validateStock($sanitizedItems);
         if ($this->getErrorBag()->any()) {
-            // Erreurs de stock présentes : rester sur la page et afficher les messages.
             return;
         }
 
@@ -165,16 +170,19 @@ class SalesCreate extends Component
             $total = 0.0;
             foreach ($sanitizedItems as $row) {
                 $qty = (int) $row['qty'];
-                $up = (float) $row['unit_price'];
-                $subtotal = $qty * $up;
+                $unitPrice = (float) $row['unit_price'];
+                $subtotal = $qty * $unitPrice;
+
                 $sale->items()->create([
                     'product_id' => (int) $row['product_id'],
                     'qty' => $qty,
-                    'unit_price' => $up,
+                    'unit_price' => $unitPrice,
                     'subtotal' => $subtotal,
                 ]);
+
                 $total += $subtotal;
             }
+
             $sale->update(['total_ht' => $total, 'total_ttc' => $total]);
         });
 
@@ -194,6 +202,7 @@ class SalesCreate extends Component
             $qty = max(1, (int) ($row['qty'] ?? 1));
             $price = $this->normalizeAmount($row['unit_price'] ?? null);
             $price = $price !== null && $price !== '' ? max(0, (float) $price) : 0.0;
+
             $sanitized[] = [
                 'product_id' => (int) ($row['product_id'] ?? 0),
                 'name' => (string) ($row['name'] ?? ''),
@@ -201,6 +210,7 @@ class SalesCreate extends Component
                 'unit_price' => $price,
             ];
         }
+
         return $sanitized;
     }
 
@@ -214,8 +224,8 @@ class SalesCreate extends Component
         if ($clean === null) {
             return null;
         }
-        $clean = str_replace(',', '.', str_replace(' ', '', $clean));
 
+        $clean = str_replace(',', '.', str_replace(' ', '', $clean));
         $dotCount = substr_count($clean, '.');
         if ($dotCount > 1) {
             $parts = explode('.', $clean);

@@ -2,9 +2,9 @@
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="mb-0"><i class="bi bi-people"></i> Clients</h1>
     <div>
-      <button type="button" class="btn btn-primary" wire:click="openCreate">
+      <a href="{{ route('clients.create') }}" class="btn btn-primary">
         <i class="bi bi-plus-circle"></i> Nouveau client
-      </button>
+      </a>
     </div>
   </div>
 
@@ -84,7 +84,7 @@
                 <span class="badge bg-{{ $c->trashed() ? 'secondary' : 'success' }}">{{ $c->trashed() ? 'Inactif' : 'Actif' }}</span>
               </td>
               <td class="text-end">
-                <button type="button" class="btn btn-sm btn-outline-secondary" wire:click="openEdit({{ $c->id }})"><i class="bi bi-pencil"></i></button>
+                <a href="{{ route('clients.edit', $c) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
                 <button type="button" class="btn btn-sm btn-outline-warning" wire:click="toggleStatus({{ $c->id }})" title="Activer/Désactiver">
                   @if($c->trashed())
                     <i class="bi bi-toggle-on"></i>

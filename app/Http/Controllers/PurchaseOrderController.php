@@ -13,6 +13,8 @@ use App\Services\DeliveryService;
 use App\Services\SequenceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class PurchaseOrderController extends Controller
 {
@@ -58,9 +60,59 @@ class PurchaseOrderController extends Controller
 
     public function create()
     {
-        $suppliers = Supplier::orderBy('name')->pluck('name','id');
+        $suppliers = Supplier::orderBy('name')
+            ->get(['id', 'name', 'phone', 'email']);
         $products = Product::orderBy('name')->get();
         return view('purchase_orders.create', compact('suppliers','products'));
+    }
+
+    public function storeSupplier(Request $request)
+    {
+        $validator = Validator::make(
+            $request->all(),
+            [
+                'name' => 'required|string|max:255',
+                'phone' => [
+                    'required', 'string', 'max:50',
+                    Rule::unique('suppliers', 'phone')->whereNull('deleted_at'),
+                ],
+                'email' => [
+                    'nullable', 'string', 'max:255',
+                    Rule::unique('suppliers', 'email')->whereNull('deleted_at'),
+                ],
+                'address' => 'nullable|string|max:255',
+                'notes' => 'nullable|string',
+                'status' => 'nullable|in:active,inactive',
+            ],
+            [
+                'name.required' => 'Le nom est obligatoire.',
+                'phone.required' => 'Le téléphone est obligatoire.',
+                'phone.unique' => 'Ce numéro de téléphone est déjà utilisé.',
+                'email.unique' => 'Cet e-mail est déjà utilisé.',
+            ]
+        );
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Le formulaire fournisseur contient des erreurs.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $supplier = Supplier::create(array_merge(
+            ['status' => 'active'],
+            $validator->validated()
+        ));
+
+        return response()->json([
+            'message' => 'Fournisseur créé.',
+            'supplier' => [
+                'id' => $supplier->id,
+                'name' => $supplier->name,
+                'phone' => $supplier->phone,
+                'email' => $supplier->email,
+            ],
+        ], 201);
     }
 
     public function store(StorePurchaseOrderRequest $request)
